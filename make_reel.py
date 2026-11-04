@@ -33,6 +33,7 @@ FONTS = {
 }
 WATERMARK_FONT = ROOT / "fonts" / "NotoSerif-Italic.ttf"
 MINIMAL_FONT = ROOT / "fonts" / "Inter-Medium.otf"
+SOFT_FONT = ROOT / "fonts" / "NotoSerif-Regular.ttf"
 
 
 def find_ffmpeg():
@@ -176,6 +177,38 @@ def minimal_layer(quote):
     return layer
 
 
+def spaced(draw, xy, text, font, fill, gap):
+    """Draw text with extra letter spacing."""
+    x, y = xy
+    for ch in text:
+        draw.text((x, y), ch, font=font, fill=fill)
+        x += draw.textlength(ch, font=font) + gap
+
+
+def soft_layer(quote):
+    """Small left-aligned serif, a short thin line and a spaced-out signature (the look of the reel that did well)."""
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    quote = quote.replace("'", "\u2019")
+    font = ImageFont.truetype(str(SOFT_FONT), 46)
+    lines = wrap(quote, font, draw, W * 0.6)
+    line_h = 70
+    x = int(W * 0.19)
+    top = int(H * 0.47 - len(lines) * line_h / 2)
+    shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    sdraw = ImageDraw.Draw(shadow)
+    for k, line in enumerate(lines):
+        sdraw.text((x, top + k * line_h + 2), line, font=font, fill=(0, 0, 0, 150))
+        draw.text((x, top + k * line_h), line, font=font, fill=(242, 238, 230, 255))
+    layer = Image.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(5)), layer)
+    draw = ImageDraw.Draw(layer)
+    y = top + len(lines) * line_h + 30
+    draw.rectangle([x, y, x + 96, y + 1], fill=(242, 238, 230, 200))
+    sfont = ImageFont.truetype(str(SOFT_FONT), 22)
+    spaced(draw, (x, y + 34), WATERMARK, sfont, (242, 238, 230, 200), 5)
+    return layer
+
+
 def text_layer(quote, lang):
     """Transparent PNG with the quote centred and the watermark at the bottom."""
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -231,6 +264,15 @@ def fit_with_blur(path):
     return back
 
 
+def soft_grade(img):
+    """Keep the dusk photo, with a gentle dark band where the text sits."""
+    shade = Image.new("L", (W, H))
+    d = ImageDraw.Draw(shade)
+    for y in range(H):
+        d.line([(0, y), (W, y)], fill=int(45 + 75 * max(0, 1 - abs(y - H * 0.5) / (H * 0.2))))
+    return Image.composite(Image.new("RGB", (W, H), (0, 0, 0)), img, shade.filter(ImageFilter.GaussianBlur(80)))
+
+
 def soft_shade(img):
     # Lighter grade for the minimal style: keep the photo, just calm the highlights.
     return Image.blend(img, Image.new("RGB", (W, H), (0, 0, 0)), 0.25)
@@ -247,6 +289,9 @@ def render(quote, out, lang="en", seed=None, bg=None, mood="sad", music=None, st
             # Chandu's own finished post: keep it as is ("asis" already has the watermark).
             fit_with_blur(bg).save(bg_path)
             (watermark_layer() if style == "finished" else Image.new("RGBA", (W, H))).save(txt_path)
+        elif style == "soft":
+            soft_grade(load_background(rng, bg)).save(bg_path)
+            soft_layer(quote).save(txt_path)
         elif style == "minimal":
             soft_shade(load_background(rng, bg)).save(bg_path)
             minimal_layer(quote).save(txt_path)
@@ -289,6 +334,6 @@ if __name__ == "__main__":
     ap.add_argument("--bg", help="background image to use instead of backgrounds/")
     ap.add_argument("--mood", default="sad", help="sad, motivation, inspiring or life")
     ap.add_argument("--music", help="music file to use instead of music/")
-    ap.add_argument("--style", default="classic", choices=["classic", "minimal", "finished", "asis"])
+    ap.add_argument("--style", default="classic", choices=["classic", "minimal", "soft", "finished", "asis"])
     a = ap.parse_args()
     render(a.quote.replace("\\n", "\n"), a.out, a.lang, a.seed, a.bg, a.mood, a.music, a.style)

@@ -69,10 +69,18 @@ def push(message):
 BG_LOG = ROOT / "backgrounds" / "used.txt"
 
 
+# Calm dusk photos for the warm "someone special" reels, like the one that did well.
+DUSK = ["sad/01.jpg", "sad/13.jpg", "sad/16.jpg", "sad/17.jpg", "sad/21.jpg", "sad/23.jpg",
+        "bright/04.jpg", "bright/18.jpg", "bright/22.jpg", "bright/24.jpg"]
+
+
 def pick_library_background(mood, seed):
     """Next image from Chandu's bundle that fits the mood, without repeats until all are used."""
-    folder = ROOT / "backgrounds" / ("sad" if mood == "sad" else "bright")
-    images = sorted(p for p in folder.glob("*") if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"})
+    if mood == "love":
+        images = [ROOT / "backgrounds" / p for p in DUSK]
+    else:
+        folder = ROOT / "backgrounds" / ("sad" if mood == "sad" else "bright")
+        images = sorted(p for p in folder.glob("*") if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"})
     if not images:
         return None
     used = set(BG_LOG.read_text(encoding="utf-8").split()) if BG_LOG.exists() else set()
